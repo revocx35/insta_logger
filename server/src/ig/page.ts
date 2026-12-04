@@ -165,7 +165,27 @@ export class IgPage {
         }
         P.fb_api_caller_class = 'RelayModern';
         P.fb_api_req_friendly_name = o.name;
-        P.variables = o.variables;
+        // Instagram keeps adding required relay variables ("missing_required_variable_value"). The tab knows them:
+        // fill any the caller didn't send from the query's own $Parameters module (when the tab has it loaded).
+        let vars = o.variables;
+        try {
+          const pv = W.require(`${o.name}$Parameters`)?.params?.providedVariables;
+          if (pv && typeof pv === 'object') {
+            const v = JSON.parse(vars);
+            let added = false;
+            for (const k of Object.keys(pv)) {
+              if (k in v || typeof pv[k]?.get !== 'function') continue;
+              const val = pv[k].get();
+              if (val === undefined) continue;
+              v[k] = val;
+              added = true;
+            }
+            if (added) vars = JSON.stringify(v);
+          }
+        } catch {
+          /* module not loaded: send what the caller gave */
+        }
+        P.variables = vars;
         P.server_timestamps = 'true';
         P.doc_id = o.docId;
         const h: Record<string, string> = { ...o.headers, 'content-type': 'application/x-www-form-urlencoded', 'x-fb-friendly-name': o.name };

@@ -143,6 +143,8 @@ export class IgClient {
       __relay_internal__pv__IGDSafetyNoticesWebEnabledrelayprovider: false,
       // Required since Instagram's 2026-11-20 web build (same symptom).
       __relay_internal__pv__IGDHideSeenWhenReadReceiptsOffGKrelayprovider: false,
+      // Required since Instagram's 2026-12-04 web build (same symptom). IgPage.graphql now also fills missing ones from the tab.
+      __relay_internal__pv__IGDStoryReplyGroupingEnabledrelayprovider: false,
     });
     return data.get_slide_thread_nullable?.as_ig_direct_thread ?? null;
   }

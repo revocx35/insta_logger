@@ -371,7 +371,8 @@ shared/api.d.ts       API DTO types shared by server and web (type-only)
   is known are buffered (≤ 5000) and applied right after. All deltas are applied strictly in order (one promise chain).
 * **History/reconcile/sending** use Instagram Web's own GraphQL requests, executed *inside the page* with
   `require('getAsyncParams')('POST')` (+ `DTSGInitData.token`, `LSD.token`, `csrftoken` cookie), the doc id from
-  `DocIds`, headers learned from the tab, `x-fb-friendly-name`. Answers (`for (;;);` prefix stripped, several JSON lines
+  `DocIds`, headers learned from the tab, `x-fb-friendly-name`. Relay provider variables the caller didn't send are filled
+  from the tab's `<Query>$Parameters.params.providedVariables` (Instagram keeps adding required ones). Answers (`for (;;);` prefix stripped, several JSON lines
   merged) are parsed with exact big integers. Logged-out answers (`error 1357001`, redirect to login) → state check.
 * **Media links** are signed and expire: kept in memory (`MediaSources`, ≤ 20 000). After a restart, or when the CDN
   answers 403/404/410, `refetchAround` asks Instagram for the page containing the message (`older_than_message_id` = the

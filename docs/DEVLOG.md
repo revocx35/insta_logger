@@ -204,3 +204,9 @@ than reinvented:
 - `IGDThreadDetailQuery` again failed per chat with `missing_required_variable_value` (homelab + VPS). Same method
   (`providedVariables` read from the tab) showed one more variable: `__relay_internal__pv__IGDHideSeenWhenReadReceiptsOffGKrelayprovider`
   (false), added to `IgApi.thread()`. Tests: 243 server pass, typecheck clean.
+
+## 2026-12-04 — thread query, third new variable + automatic fill (compatibility check)
+- `IGDThreadDetailQuery` failed per chat with `missing_required_variable_value` again (homelab + VPS). `providedVariables`
+  read from the tab showed `__relay_internal__pv__IGDStoryReplyGroupingEnabledrelayprovider` (false): added to `IgApi.thread()`.
+- Fourth such change in a month, so `IgPage.graphql` now also fills any relay provider variable the caller didn't send from
+  the tab's `<Query>$Parameters` module (`providedVariables[k].get()`), when the tab has it loaded. Explicit values win.
