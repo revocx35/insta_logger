@@ -237,7 +237,7 @@ server/src/
     humaninput.ts     human-like input plans (pure, seeded tests): Bézier mouse paths, Fitts timing, typing rhythm, typos
     page.ts           IgPage: own CDP session on the tab — reads the stream (Network.webSocketFrameReceived, also in
                       workers), learns doc ids + headers from the tab's GraphQL requests, runs GraphQL inside the page,
-                      downloads files through the browser (Network.loadNetworkResource + IO.read), login cookies check
+                      downloads files through the browser (Network.loadNetworkResource + IO.read; on ERR_BLOCKED_BY_RESPONSE a CORS fetch in the tab, read back in chunks), login cookies check
     dgw.ts            stream decoding: DGW frames → JSON envelope → LSResponse protobuf → Slide delta JSON (pure)
     docs.ts           GraphQL document ids: defaults + ids learned from the tab (persisted)
     api.ts            IgClient: inbox, inbox pages, thread, message pages, send text/media, react, edit, unsend, seen,
@@ -537,7 +537,7 @@ login), and Instagram's terms of use (automated browser; restriction risk is the
   whitespace or `/?#%~`, account ids digits), JSON is parsed with exact big integers, content is stored encrypted and
   rendered as text only.
 * Media is fetched **only** from `https` URLs on Instagram/Meta CDN hosts (`cdninstagram.com`, `fbcdn.net`,
-  `instagram.com`, `fbsbx.com`), by the browser (`Network.loadNetworkResource`, no cookies sent), with a size cap and
+  `instagram.com`, `fbsbx.com`), by the browser (`Network.loadNetworkResource`, no cookies sent; for Meta's ISP edge caches `*.fna.fbcdn.net`, whose CORP header blocks that no-cors load, a credential-less CORS `fetch` inside the tab held only as a handle), with a size cap and
   timeouts; Content-Type is only trusted when it is a known media type.
 * Instagram's signed media links are bearer links to private files: they live in memory only (`MediaSources`), never
   in the database or logs, and are dropped after the download.

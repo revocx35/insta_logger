@@ -295,6 +295,9 @@ export class IgPage {
     const rsc = res.resource;
     if (!rsc.success || !rsc.stream) {
       if (rsc.stream) await cdp.send('IO.close', { handle: rsc.stream }).catch(() => undefined);
+      // Meta's ISP edge caches (*.fna.fbcdn.net, served to some locations instead of cdninstagram.com) answer with a
+      // Cross-Origin-Resource-Policy that blocks this no-cors load, while Instagram's own CORS fetch of the same link works.
+      if (!rsc.httpStatusCode && rsc.netErrorName === 'net::ERR_BLOCKED_BY_RESPONSE') return this.fetchInPage(url, maxBytes, sink);
       return rsc.httpStatusCode ? { status: 'http', code: rsc.httpStatusCode } : { status: 'error', reason: (rsc.netErrorName ?? 'net_error').slice(0, 40) };
     }
     const header = (n: string) => {
@@ -321,6 +324,77 @@ export class IgPage {
     } finally {
       await cdp.send('IO.close', { handle }).catch(() => undefined);
     }
+  }
+
+  /**
+   * Fallback download: a CORS fetch (no credentials) inside the tab, the way Instagram Web loads its videos, read back in
+   * chunks through a handle (nothing is left on the page's globals). Callers have checked the host (`isInstagramCdn`).
+   */
+  private async fetchInPage(url: string, maxBytes: number, sink: (chunk: Buffer) => Promise<void>): Promise<FetchOutcome> {
+    /* eslint-disable @typescript-eslint/no-explicit-any */
+    let reader: Awaited<ReturnType<Page['evaluateHandle']>> | null = null;
+    try {
+      // One fetch; its answer (status, headers, body reader) stays a handle, never a page global.
+      const got = await withTimeout(
+        this.page.evaluateHandle(async (u: string) => {
+          try {
+            const r = await fetch(u, { mode: 'cors', credentials: 'omit' });
+            return { status: r.status, mime: r.headers.get('content-type'), length: r.headers.get('content-length'), reader: r.ok && r.body ? r.body.getReader() : null };
+          } catch {
+            return { status: 0, mime: null, length: null, reader: null };
+          }
+        }, url),
+        60_000,
+      );
+      if (!got) return { status: 'error', reason: 'timeout' };
+      reader = got;
+      const head = await got.evaluate((o: any) => ({ status: o.status as number, mime: o.mime as string | null, length: o.length as string | null }));
+      if (head.status === 0) return { status: 'error', reason: 'page_fetch' };
+      if (head.status < 200 || head.status >= 300) return { status: 'http', code: head.status };
+      const declared = Number(head.length ?? NaN);
+      if (Number.isFinite(declared) && declared > maxBytes) return { status: 'too_large' };
+      let total = 0;
+      const deadline = Date.now() + 10 * 60_000;
+      for (;;) {
+        if (Date.now() > deadline) return { status: 'error', reason: 'timeout' };
+        const chunk = await withTimeout(
+          got.evaluate(async (o: any) => {
+            const rd = o.reader;
+            const parts: Uint8Array[] = [];
+            let n = 0;
+            let done = false;
+            while (n < 1 << 20) {
+              const x = await rd.read();
+              if (x.done) {
+                done = true;
+                break;
+              }
+              parts.push(x.value);
+              n += x.value.length;
+            }
+            let bin = '';
+            for (const p of parts) for (let i = 0; i < p.length; i += 0x8000) bin += String.fromCharCode.apply(null, p.subarray(i, i + 0x8000) as any);
+            return { data: btoa(bin), done };
+          }),
+          60_000,
+        );
+        if (!chunk) return { status: 'error', reason: 'timeout' };
+        const b = Buffer.from(chunk.data, 'base64');
+        total += b.length;
+        if (total > maxBytes) return { status: 'too_large' };
+        if (b.length) await sink(b);
+        if (chunk.done) break;
+      }
+      return { status: 'ok', mime: head.mime, size: total };
+    } catch {
+      return { status: 'error', reason: 'page_fetch' };
+    } finally {
+      if (reader) {
+        await reader.evaluate((o: any) => o.reader?.cancel()).catch(() => undefined);
+        await reader.dispose().catch(() => undefined);
+      }
+    }
+    /* eslint-enable @typescript-eslint/no-explicit-any */
   }
 
   /* ---------------------------------------------------------------- state */

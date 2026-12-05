@@ -150,5 +150,7 @@ publishes `ghcr.io/revocx35/insta_logger-{app,chromium,caddy}` on `main`. Deploy
   usually means a changed doc id or variables — compare with the tab's own request.
   `missing_required_variable_value` = a new relay provider variable: `IgPage.graphql` fills missing ones from the tab's
   `<Query>$Parameters.params.providedVariables` when that module is loaded; still add it explicitly in `ig/api.ts`.
+- Media links differ by location: some networks get `*.fna.fbcdn.net` (ISP edge cache) instead of `cdninstagram.com`.
+  Its answers fail `Network.loadNetworkResource` with `ERR_BLOCKED_BY_RESPONSE`; `IgPage.fetchInPage` is the fallback.
 - The worker decides "is this an /internal route" from the raw URL *and* the matched route (`req.routeOptions.url`): the
   router percent-decodes, so `/%69nternal/info` used to reach an /internal handler with only the forwarded worker token.

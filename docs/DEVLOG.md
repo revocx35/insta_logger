@@ -210,3 +210,12 @@ than reinvented:
   read from the tab showed `__relay_internal__pv__IGDStoryReplyGroupingEnabledrelayprovider` (false): added to `IgApi.thread()`.
 - Fourth such change in a month, so `IgPage.graphql` now also fills any relay provider variable the caller didn't send from
   the tab's `<Query>$Parameters` module (`providedVariables[k].get()`), when the tab has it loaded. Explicit values win.
+
+## 2026-12-05 — homelab story videos failed: ISP edge-cache CDN blocks the CDP load (compatibility check)
+- Homelab (CT 120): every video story failed since 2026-12-02 (about half since at least 11-26); the VPS downloaded the
+  same stories. Live probe: the homelab gets `*.fna.fbcdn.net` links, whose answers make `Network.loadNetworkResource`
+  fail with `net::ERR_BLOCKED_BY_RESPONSE`; a CORS fetch from the tab works.
+- `IgPage.loadResource` now falls back to `fetchInPage`: one credential-less CORS `fetch` in the tab whose status, headers
+  and body reader stay a puppeteer handle (no page globals), read back in ≤ 1 MiB base64 chunks with the same size cap
+  and deadline. Verified live on the homelab tab (byte counts match). Failed video stories that haven't expired were
+  given their attempts back so they retry. Tests: 243 server pass, typecheck clean.

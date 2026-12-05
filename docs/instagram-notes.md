@@ -151,3 +151,9 @@ Uploads: multipart `farr` (+ `voice_clip=true`) to `/ajax/mercury/upload.php?<co
   providers) next to the data. Reading items does not mark them as seen (`PolarisStoriesV3SeenMutation` / `PolarisAPIReelSeenMutation` do; never sent).
 * Instagram's own viewer uses `PolarisStoriesV3ReelPageGalleryQuery` (doc 29306733562261201) `{initial_reel_id,
   reel_ids, first: 3, last: 2, + the provider}` and `…GalleryPaginationQuery` (doc 28597075096591838).
+
+## Media CDN hosts by location (2026-12-05)
+- The VPS gets story/message media from `scontent-*.cdninstagram.com`; the homelab (Turkish ISP) gets `*.fna.fbcdn.net`
+  (Meta's caches inside the ISP). `fna` answers block a no-cors load (`Network.loadNetworkResource` →
+  `net::ERR_BLOCKED_BY_RESPONSE`, a Cross-Origin-Resource-Policy the page can't read), while a CORS `fetch` from the
+  Instagram tab (credentials omitted) gets 200 `video/mp4`. `IgPage.loadResource` falls back to that fetch.
